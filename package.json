@@ -1,0 +1,16 @@
+{
+  "name": "wordtrail",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/server.mjs",
+    "generate:content": "node scripts/generate-content.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "check": "node --check src/app.js && node --check src/data.js && node --check src/learning.js && node --check scripts/generate-content.mjs"
+  },
+  "devDependencies": {
+    "cmu-pronouncing-dictionary": "^3.0.0"
+  }
+}
