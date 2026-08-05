@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VOCABULARY_BOOKS, appendLearningBatch, completeLesson, defaultState, getDailyPlan, getNewLessonCandidates, getRecommendedArticle, getStats, getVocabularyBook, isCorrectSentence, isCorrectWord, loadState, normalizeSentence, scheduleReview, sentenceTokens, getStreak, setScenarioFocus, setVocabularyBook } from '../src/learning.js'
-import { ARTICLES, LESSONS, SCENARIOS, WORDS, getArticlesForBook, getLessonsForBook, getScenario, getScenariosForBook, getWordsForBook } from '../src/data.js'
+import { ARTICLES, LESSONS, SCENARIOS, WORDS, getArticlesForBook, getLessonsForBook, getScenario, getScenariosForBook, getWord, getWordsForBook } from '../src/data.js'
+import { PHONEMES, buildPhonemeWords, tokenizeIpa } from '../src/phonemes.js'
 
 test('sentence matching ignores case, outer spaces, and final punctuation', () => {
   assert.equal(isCorrectSentence('  WE drink water every morning!!! ', 'We drink water every morning.'), true)
@@ -281,4 +282,27 @@ test('stats can be scoped to the active learning route', () => {
   assert.equal(getStats(state).studied, 3)
   assert.equal(getStats(state).articles, 2)
   assert.deepEqual(getStats(state, 'developer'), { studied: 1, mastered: 0, focus: 1, articles: 1, streak: 0 })
+})
+
+test('ipa tokenizer splits words into canonical phonemes', () => {
+  assert.deepEqual(tokenizeIpa('/ˈwɔːtər/'), ['w', 'ɔː', 't', 'ə', 'r'])
+  assert.deepEqual(tokenizeIpa('/tʃuːz/'), ['tʃ', 'uː', 'z'])
+  assert.deepEqual(tokenizeIpa('/ˈhæpi/'), ['h', 'æ', 'p', 'iː'])
+  assert.deepEqual(tokenizeIpa('/ˈdʒɜːrni/'), ['dʒ', 'ɜː', 'r', 'n', 'iː'])
+  assert.deepEqual(tokenizeIpa(''), [])
+  assert.equal(tokenizeIpa(undefined).length, 0)
+})
+
+test('every phoneme has a real example word that contains it', () => {
+  const index = buildPhonemeWords(WORDS)
+  assert.equal(new Set(PHONEMES.map((phoneme) => phoneme.id)).size, PHONEMES.length)
+  assert.equal(PHONEMES.filter((phoneme) => phoneme.group === 'vowel').length, 11)
+  assert.equal(PHONEMES.filter((phoneme) => phoneme.group === 'diphthong').length, 5)
+  assert.equal(PHONEMES.filter((phoneme) => phoneme.group === 'consonant').length, 24)
+  for (const phoneme of PHONEMES) {
+    const word = getWord(phoneme.example)
+    assert.ok(word, `${phoneme.id} example ${phoneme.example} must exist in the word bank`)
+    assert.ok(tokenizeIpa(word.ipa).includes(phoneme.id), `${phoneme.example} ${word.ipa} must contain ${phoneme.id}`)
+    assert.ok(index.get(phoneme.id)?.length > 0, `${phoneme.id} must have words in the bank`)
+  }
 })

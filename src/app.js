@@ -30,6 +30,7 @@ import {
   setVocabularyBook,
   sentenceTokens,
 } from './learning.js'
+import { PHONEMES, PHONEME_GROUPS, buildPhonemeWords } from './phonemes.js'
 
 const root = document.querySelector('#root')
 let state = loadState()
@@ -38,9 +39,12 @@ let selectedWordId = null
 let quizDraft = {}
 let wordRenderLimit = 60
 
+const phonemeWords = buildPhonemeWords(WORDS)
+
 const navItems = [
   ['today', '今日'],
   ['words', '词库'],
+  ['phonetics', '音标'],
   ['reading', '阅读'],
   ['progress', '进度'],
   ['settings', '设置'],
@@ -89,9 +93,7 @@ function updateVocabularyBook(bookId) {
 }
 
 function applyTheme() {
-  const theme = state.settings.theme
-  document.documentElement.dataset.theme = theme === 'system' ? '' : theme
-  document.documentElement.style.colorScheme = theme === 'system' ? 'light dark' : theme
+  document.documentElement.style.colorScheme = 'light'
 }
 
 function navigate(path) {
@@ -285,7 +287,6 @@ function renderToday() {
         <p class="eyebrow">${new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }).format(new Date())}</p>
         <h1>今天，向前走一小段。</h1>
       </div>
-      <button class="theme-quick" data-action="cycle-theme" title="切换主题" aria-label="切换主题">◐</button>
     </header>
 
     ${state.storageError ? `<div class="notice danger"><strong>本地学习记录无法读取。</strong><span>你可以在设置中重置数据后继续。</span></div>` : ''}
@@ -496,6 +497,36 @@ function renderWords() {
   `, 'words')
 }
 
+function renderPhonetics() {
+  return renderShell(`
+    <header class="page-header"><div><p class="eyebrow">发音基础</p><h1>音标</h1><p>把每个音标放进你熟悉的单词里。点示例词查看详情，点 ▶ 听发音。</p></div></header>
+    ${PHONEME_GROUPS.map(({ key, label }) => {
+      const list = PHONEMES.filter((phoneme) => phoneme.group === key)
+      return `<section class="phoneme-section">
+        <div class="section-heading"><div><p class="eyebrow">${label}</p><h2>${list.length} 个音素</h2></div></div>
+        <div class="phoneme-grid">
+          ${list.map((phoneme) => {
+            const example = getWord(phoneme.example)
+            const count = phonemeWords.get(phoneme.id)?.length || 0
+            return `<article class="phoneme-card">
+              <span class="phoneme-symbol">/${phoneme.symbol}/</span>
+              <div class="phoneme-copy">
+                <h3>${phoneme.name}</h3>
+                <p>${phoneme.tip}</p>
+              </div>
+              <div class="phoneme-foot">
+                <button class="phoneme-word" data-action="open-word" data-id="${example.id}">${escapeHtml(example.headword)}</button>
+                ${state.settings.speech && 'speechSynthesis' in window ? `<button class="icon-command sound" data-action="speak" data-text="${escapeHtml(example.headword)}" title="朗读示例词" aria-label="朗读 ${escapeHtml(example.headword)}">▶</button>` : ''}
+                <span class="phoneme-count">${count} 词</span>
+              </div>
+            </article>`
+          }).join('')}
+        </div>
+      </section>`
+    }).join('')}
+  `, 'phonetics')
+}
+
 function renderReading() {
   const book = activeBook()
   const focusId = activeScenarioId()
@@ -573,7 +604,6 @@ function renderSettings() {
     <header class="page-header"><div><p class="eyebrow">调整目标</p><h1>设置</h1><p>更改目标不会删除之前的学习记录。</p></div></header>
     <form class="settings-form" id="settings-form">
       <section><div><h2>词书路线</h2><p>当前 ${book.label}：已收录 ${actual}${book.referenceSize ? ` / 参考 ${book.referenceSize}` : ''} 词，每日基础 ${book.dailyQuota} 个新词。</p></div><div class="segmented book-segment">${vocabularyBooks.map((item) => `<label><input type="radio" name="book" value="${item.id}" ${book.id === item.id ? 'checked' : ''}><span>${item.label}</span></label>`).join('')}</div></section>
-      <section><div><h2>界面主题</h2><p>深色模式同样保持长文可读性。</p></div><select name="theme"><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>跟随系统</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>浅色</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>深色</option></select></section>
       <section><div><h2>答案朗读</h2><p>作答时不会提供朗读，仅答案揭示后可用。</p></div><label class="toggle"><input type="checkbox" name="speech" ${state.settings.speech ? 'checked' : ''}><span></span></label></section>
       <button class="primary-button" type="submit">保存设置</button>
     </form>
@@ -609,6 +639,7 @@ function render() {
   const current = route()
   if (current === 'learn') root.innerHTML = renderTrainer()
   else if (current === 'words') root.innerHTML = renderWords()
+  else if (current === 'phonetics') root.innerHTML = renderPhonetics()
   else if (current === 'reading') root.innerHTML = renderReading()
   else if (current.startsWith('article/')) root.innerHTML = renderArticle(current.split('/')[1])
   else if (current === 'progress') root.innerHTML = renderProgress()
@@ -743,7 +774,6 @@ root.addEventListener('submit', (event) => {
   if (event.target.id === 'settings-form') {
     const data = new FormData(event.target)
     updateVocabularyBook(data.get('book'))
-    state.settings.theme = data.get('theme')
     state.settings.speech = data.get('speech') === 'on'
     persist(); render(); return
   }
@@ -802,11 +832,6 @@ root.addEventListener('click', (event) => {
   if (action === 'open-article') navigate(`article/${trigger.dataset.id}`)
   if (action === 'set-book') { updateVocabularyBook(trigger.dataset.book); persist(); render() }
   if (action === 'load-more-words') { wordRenderLimit += 60; render() }
-  if (action === 'cycle-theme') {
-    const order = ['system', 'light', 'dark']
-    state.settings.theme = order[(order.indexOf(state.settings.theme) + 1) % order.length]
-    persist(); render()
-  }
   if (action === 'reset-data') {
     if (!window.confirm('确定删除本设备上的全部学习记录吗？此操作无法恢复。')) return
     localStorage.removeItem(STORAGE_KEY)

@@ -202,6 +202,16 @@ with sync_playwright() as playwright:
     dev.get_by_role('button', name='程序员英语', exact=True).click()
     assert dev.locator('.word-row[data-id="api"]').count() == 1
 
+    dev.goto('http://127.0.0.1:4173/#/phonetics')
+    dev.wait_for_load_state('networkidle')
+    assert dev.locator('.phoneme-card').count() == 40
+    assert dev.locator('.phoneme-symbol').count() == 40
+    assert dev.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
+    dev.locator('.phoneme-card .phoneme-word').first.click()
+    assert dev.locator('.word-drawer .drawer-word h2').is_visible()
+    dev.get_by_role('button', name='关闭').click()
+    dev.screenshot(path=output / 'dev-phonetics.png', full_page=True)
+
     dev.goto('http://127.0.0.1:4173/#/reading')
     dev.wait_for_load_state('networkidle')
     assert dev.locator('.article-row').count() == 22

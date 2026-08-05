@@ -18,7 +18,7 @@ export const defaultState = () => ({
   schemaVersion: SCHEMA_VERSION,
   onboarded: false,
   settings: {
-    book: 'cet4', theme: 'system', speech: true,
+    book: 'cet4', theme: 'light', speech: true,
     scenarioFocus: { cet4: 'all', cet6: 'all', ielts: 'all', developer: 'all' },
   },
   reviews: {},

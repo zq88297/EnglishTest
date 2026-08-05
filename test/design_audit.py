@@ -26,7 +26,7 @@ with sync_playwright() as playwright:
     page.reload()
     page.wait_for_load_state('networkidle')
 
-    for route in ['today', 'words', 'reading', 'progress', 'settings']:
+    for route in ['today', 'words', 'phonetics', 'reading', 'progress', 'settings']:
         page.goto(f'{base_url}/#/{route}')
         page.wait_for_load_state('networkidle')
         page.screenshot(path=output / f'desktop-{route}.png', full_page=True)
